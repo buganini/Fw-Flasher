@@ -1,4 +1,4 @@
-esptool==5.1.0
+esptool==5.7.0
 pyocd==0.44.1
 QPUIQ==1.8
 pyserial==3.5

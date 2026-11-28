@@ -9,6 +9,28 @@ import gc
 
 from .common import *
 
+PROGRESS_TAG = "+ESPPROGRESS:"
+
+def install_progress_logger():
+    """Report esptool progress as machine-readable lines.
+
+    Runs inside the esptool subprocess and emits AT-style URC lines:
+
+        +ESPPROGRESS: <cur>,<total>,"<description>"
+
+    cur/total are exact counts (bytes for write-flash); description is e.g.
+    "Writing at 0x00010000".
+    """
+    from esptool.logger import EsptoolLogger, log
+
+    class ProgressLogger(EsptoolLogger):
+        def progress_bar(self, cur_iter, total_iters, prefix="", suffix="", bar_length=30):
+            desc = prefix.strip().replace('"', "'")
+            sys.stdout.write(f'{PROGRESS_TAG} {cur_iter},{total_iters},"{desc}"\n')
+            sys.stdout.flush()
+
+    log.set_logger(ProgressLogger())
+
 class ESPBackend(Backend):
     show_mac = True
     show_progress = True
@@ -265,31 +287,50 @@ class ESPBackend(Backend):
         # context.logs.append("esptool " + " ".join(cmd))
         context.ok = True
 
-        flash_parts_progress = 0
+        # esptool reports "Writing at <addr>" where addr is the end of the
+        # chunk just written, so map it to the part with the greatest start
+        # offset below it.
+        part_offsets = sorted(progress_map.items())
+        part_done = [0.0] * flash_parts_num
+        return_code = None
         try:
-            for line in spawn(cmd):
-                m = re.search(r"Writing at (0x[0-9a-fA-F]+)\s*\[.*?\].*?%\s*(\d+)/(\d+)\s*bytes", line)
-                if m:
-                    offset = int(m.group(1), 0)
-                    if offset in progress_map:
-                        flash_parts_progress = progress_map[offset]
-                    a = int(m.group(2), 0)
-                    b = int(m.group(3), 0)
-                    context.progress = (sum(file_sizes[:flash_parts_progress]) + a) / total_size * 100
-                else:
-                    line = re.sub(r"\x1b\[[0-9;]*\w", "", line.strip())
-                    if line:
-                        context.logs.append(line)
+            output = spawn(cmd)
+            while True:
+                try:
+                    line = next(output)
+                except StopIteration as e:
+                    return_code = e.value
+                    break
+                line = re.sub(r"\x1b\[[0-9;]*\w", "", line.strip())
+                if line.startswith(PROGRESS_TAG):
+                    m = re.match(r'(\d+),(\d+),"Writing at (0x[0-9a-fA-F]+)"', line[len(PROGRESS_TAG):].strip())
+                    if m:
+                        cur = int(m.group(1))
+                        total = int(m.group(2))
+                        addr = int(m.group(3), 0)
+                        part = None
+                        for offset, idx in part_offsets:
+                            if offset < addr:
+                                part = idx
+                        if part is not None and total and total_size:
+                            part_done[part] = min(cur / total, 1.0)
+                            context.progress = sum(d * s for d, s in zip(part_done, file_sizes)) / total_size * 100
+                    continue
+                elif line:
+                    context.logs.append(line)
                 m = re.search(r"MAC:\s*([0-9a-fA-F:]+)", line)
                 if m:
                     context.mac = m.group(1)
-                if "Error" in line:
+                if "Error" in line or line.startswith("ERROR:"):
                     context.ok = False
                     context.progress = 0
-                    context.logs.append(line)
                     return
 
-            if context.ok:
+            if return_code:
+                context.ok = False
+                context.progress = 0
+                context.logs.append(f"Error: esptool exited with code {return_code}")
+            elif context.ok:
                 context.progress = 100
         except Exception as e:
             import traceback

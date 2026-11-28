@@ -4,6 +4,7 @@ import esptool
 from .py_ocd import sequencer as pyocd_sequencer
 from .openocd import openocd_exec
 from .dfu import dfu_util_exec
+from .esp import install_progress_logger
 
 from .FwFlasher import UI
 
@@ -16,6 +17,7 @@ def main(args=None):
 
     if len(args) > 0:
         if args[0] == "esptool":
+            install_progress_logger()
             esptool.main(args[1:])
             return
         if args[0] == "openocd":
