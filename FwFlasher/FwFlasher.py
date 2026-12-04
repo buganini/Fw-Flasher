@@ -29,7 +29,7 @@ class UI(FlasherCore, Application):
                     if self.backend and self.backend.list_ports:
                         Label("Port")
                         with ComboBox(text_model=self.state("port")):
-                            ComboBoxItem("Auto")
+                            ComboBoxItem(f"Auto ({len(self.state.ports)})", "Auto")
                             for port in self.state.ports:
                                 ComboBoxItem(port)
 
