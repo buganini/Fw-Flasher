@@ -63,6 +63,17 @@ Secure Boot and Flash Encryption functions are only tested with esp32c3, followi
 https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/security/flash-encryption.html
 
 # Arguments
+* before
+
+esptool's reset before connecting (default `default-reset`)
+
+* after
+
+reset once the whole procedure is done (default `hard-reset`; `no-reset` stays in the bootloader).
+When `efuse` or `write-protect-efuse` are given, esptool writes the flash with `no-reset` and
+the last espefuse call performs this reset, so the new firmware does not run before its eFuses
+are burned.
+
 * write-flash
 
 `flash` or `encrypted-flash` according to security settings

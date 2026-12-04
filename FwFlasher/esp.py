@@ -45,6 +45,11 @@ class ESPBackend(Backend):
         t.join()
 
     @staticmethod
+    def reset_mode(value):
+        """A profile's "after" in esptool's spelling (hard_reset -> hard-reset)."""
+        return str(value or "hard-reset").replace("_", "-")
+
+    @staticmethod
     def determine_port(context, profile, port):
         if port == "Auto":
             port = ESPBackend.list_ports(context, profile)[0]
@@ -219,12 +224,22 @@ class ESPBackend(Backend):
         context.logs.append(f"Auto encryption: {auto_flash_encryption}")
         context.logs.append(f"Manual encryption: {manual_flash_encryption}")
 
+        # "after" is what happens once the whole procedure is done. When
+        # eFuses are burned after writing the flash, esptool must not boot
+        # the new app in between; the reset is done at the very end.
+        efuse = profile.get("efuse", [])
+        write_protect_efuse = profile.get("write-protect-efuse", [])
+        after = ESPBackend.reset_mode(profile.get("after"))
+        efuse_steps = bool(efuse or write_protect_efuse)
+        # espefuse knows fewer modes than esptool (no no-reset-stub).
+        efuse_after = after if after in ("hard-reset", "soft-reset", "no-reset", "watchdog-reset") else "no-reset"
+
         cmd = [*ARGV0, "esptool"]
         cmd.extend(["--port", port])
         cmd.extend(["--chip", profile.get("type")])
         cmd.extend(["-b", profile.get("baudrate", "460800")])
         cmd.extend([f"--before={profile.get('before', 'default_reset')}"])
-        cmd.extend([f"--after={profile.get('after', 'hard_reset')}"])
+        cmd.extend([f"--after={'no-reset' if efuse_steps else after}"])
         if profile.get("no-stub", False) or auto_flash_encryption:
             cmd.extend(["--no-stub"])
         cmd.extend(["write-flash"])
@@ -343,10 +358,10 @@ class ESPBackend(Backend):
         if flash_encryption_key_generated:
             os.remove(flash_encryption_key)
 
-        efuse = profile.get("efuse", [])
         if efuse:
             cmd = [
                 "--port", port,
+                "--after", "no-reset" if write_protect_efuse else efuse_after,
                 "--do-not-confirm",
                 "burn-efuse"
             ]
@@ -371,6 +386,7 @@ class ESPBackend(Backend):
         if write_protect_efuse:
             cmd = []
             cmd.extend(["--port", port])
+            cmd.extend(["--after", efuse_after])
             cmd.append("--do-not-confirm")
             cmd.append("write-protect-efuse")
             for key in write_protect_efuse:
