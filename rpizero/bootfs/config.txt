@@ -1,0 +1,27 @@
+# config.txt for the OLED flasher: Raspberry Pi Zero (W / 2 W) + Waveshare
+# 1.3inch OLED HAT. Based on the Raspberry Pi OS default. See http://rptl.io/configtxt
+
+# The OLED HAT talks SPI (SH1106 on SPI0, CE0).
+dtparam=spi=on
+
+# Pull-ups for the HAT's joystick and keys (active low):
+# JOY_UP 6, JOY_DOWN 19, JOY_LEFT 5, JOY_RIGHT 26, JOY_PRESS 13, KEY1 21, KEY2 20, KEY3 16.
+gpio=6,19,5,26,13,21,20,16=pu
+
+# Automatically load initramfs files, if found
+auto_initramfs=1
+
+# Enable DRM VC4 V3D driver
+dtoverlay=vc4-kms-v3d
+max_framebuffers=2
+
+# Don't have the firmware create an initial video= setting in cmdline.txt.
+# Use the kernel's default instead.
+disable_fw_kms_setup=1
+
+# Disable compensation for displays with overscan
+disable_overscan=1
+
+[all]
+# USB host on the Zero's data port: the boards being flashed plug in there.
+dtoverlay=dwc2,dr_mode=host

@@ -6,14 +6,13 @@ from .openocd import openocd_exec
 from .dfu import dfu_util_exec
 from .esp import install_progress_logger
 
-from .FwFlasher import UI
+from .version import VERSION as __version__
 
-from .FwFlasher import VERSION as __version__
+DEFAULT_MANIFEST = "manifest/manifest.json"
 
 def main(args=None):
     if args is None:
         args = sys.argv[1:]
-    ui = UI()
 
     if len(args) > 0:
         if args[0] == "esptool":
@@ -38,8 +37,19 @@ def main(args=None):
             seq = args[4:]
             pyocd_sequencer(port, target, frequency, seq)
             return
+        if args[0] == "--oled":
+            # Imported here so the OLED build never loads PySide6.
+            from .oled import main as oled_main
+            oled_main(args[1:])
+            return
+
+    # Imported here so subprocess subcommands above never load PySide6.
+    from .FwFlasher import UI
+    ui = UI()
+
+    if len(args) > 0:
         ui.loadFile(args[0])
-    elif os.path.exists("manifest/manifest.json"):
-        ui.loadFile("manifest/manifest.json")
+    elif os.path.exists(DEFAULT_MANIFEST):
+        ui.loadFile(DEFAULT_MANIFEST)
 
     ui.run()

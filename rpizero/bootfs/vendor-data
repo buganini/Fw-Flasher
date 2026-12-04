@@ -1,0 +1,50 @@
+#!/bin/bash
+# cloud-init vendor-data for the OLED flasher (deploy_rpizero.sh copies it to
+# the boot partition, next to Imager's user-data, meta-data and network-config).
+#
+# cloud-init runs it once per instance-id (cmdline.txt i=, else meta-data), late in the first
+# boot. It is a script rather than #cloud-config on purpose: user-data
+# overrides vendor-data key by key, so a runcmd, write_files or packages in
+# Imager's user-data would silently replace ours.
+#
+# Output: /boot/firmware/vendor-data.log (readable from the Mac) and
+# /var/log/cloud-init-output.log.
+set -u
+
+BOOT=/boot/firmware
+exec > >(tee "$BOOT/vendor-data.log") 2>&1
+echo "vendor-data started: $(date -Is)"
+fail=0
+
+# --- startup.sh from the boot partition on every boot.
+cat > /etc/systemd/system/bootfs-startup.service <<'EOF'
+[Unit]
+Description=Run startup.sh from the boot partition
+RequiresMountsFor=/boot/firmware
+ConditionPathExists=/boot/firmware/startup.sh
+
+[Service]
+Type=simple
+ExecStart=/bin/bash /boot/firmware/startup.sh
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+# --no-block: we run inside cloud-final; do not wait on other units.
+systemctl enable --now --no-block bootfs-startup.service || fail=1
+
+# --- Packages and the venv. Needs Wi-Fi; when it is not up yet this fails
+# and init_fw_flasher.sh can be run by hand later.
+bash "$BOOT/init_fw_flasher.sh" || echo "packages not installed; run init_fw_flasher.sh once Wi-Fi is up"
+
+if (( fail )); then
+    echo "vendor-data failed: $(date -Is)"
+    touch "$BOOT/vendor-data.failed"
+else
+    rm -f "$BOOT/vendor-data.failed"
+    echo "vendor-data finished: $(date -Is)"
+fi
+sync
+exit 0
