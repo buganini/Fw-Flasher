@@ -12,6 +12,7 @@ Simple usage
     "flash-mode": "dio",
     "flash-size": "2MB",
     "flash-freq": "80m",
+    "monitor": true,
     "write-flash": [
         ["0x0", "blink/bootloader.bin"],
         ["0x8000", "blink/partition-table.bin"],
@@ -73,6 +74,13 @@ reset once the whole procedure is done (default `hard-reset`; `no-reset` stays i
 When `efuse` or `write-protect-efuse` are given, esptool writes the flash with `no-reset` and
 the last espefuse call performs this reset, so the new firmware does not run before its eFuses
 are burned.
+
+* monitor
+
+show the serial output next to the log once flashing is done: `true` (115200 baud) or
+`{"baudrate": 921600}`. It reads the port used for flashing, with DTR and RTS deasserted so the
+chip is not reset, until the next flash, a profile change or the port goes away. Not in batch
+flashing, nor on the OLED flasher. With `"after": "no-reset"` the firmware does not start.
 
 * write-flash
 

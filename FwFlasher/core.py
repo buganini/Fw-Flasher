@@ -61,6 +61,12 @@ class FlasherCore():
         self.manifest_dir = None
         self.backend = None
 
+        # Backends with a monitor (the "monitor" profile option) start one
+        # after flashing only when the UI shows it.
+        self.monitor_enabled = True
+        # Ports a monitor has open; list_ports leaves them alone.
+        self.monitor_ports = set()
+
         Thread(target=self.ports_watcher, daemon=True).start()
 
     def cleanup(self):
@@ -73,6 +79,18 @@ class FlasherCore():
                 context.monitor_proc.terminate()
         if os.path.exists(self.temp_dir):
             shutil.rmtree(self.temp_dir)
+
+    def stop_monitor(self, context, timeout=0):
+        """Stop context's monitor; with a timeout, wait for it to release its port."""
+        proc = context.monitor_proc
+        context.monitor_proc = None
+        if proc:
+            proc.terminate()
+            if timeout:
+                try:
+                    proc.wait(timeout)
+                except Exception:
+                    pass
 
     def ports_watcher(self):
         while True:
@@ -122,6 +140,7 @@ class FlasherCore():
 
     def changeProfile(self, e):
         self.state.batch_flash = False
+        self.stop_monitor(self.context)
         backend = self.getBackend(self.state.profiles[self.state.profile])
         if backend and backend != self.backend:
             self.context.logs = []
@@ -207,6 +226,8 @@ class FlasherCore():
 
     # esp*.main quit current thread without returning, so wrap it in a thread for post-return processing
     def thread_watcher(self, func, context, port, profile, backend):
+        # The previous run's monitor holds the port: release it first.
+        self.stop_monitor(context, timeout=2)
         try:
             port = backend.determine_port(context, profile, port)
         except Exception as e:

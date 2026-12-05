@@ -34,6 +34,7 @@ def install_progress_logger():
 class ESPBackend(Backend):
     show_mac = True
     show_progress = True
+    show_monitor = True
     erase_flash = True
 
     @staticmethod
@@ -58,6 +59,7 @@ class ESPBackend(Backend):
     @staticmethod
     def flash(context, port, profile):
         context.logs = []
+        context.monitor_logs = []
 
         if not port:
             context.logs.append("Error: Port not found")
@@ -394,4 +396,26 @@ class ESPBackend(Backend):
             context.logs.append("espefuse " + " ".join(cmd))
             ESPBackend.exec_in_thread(espefuse.main, cmd)
 
+        if context.ok:
+            ESPBackend.start_monitor(context, port, profile, after)
+
         context.done = True
+
+    @staticmethod
+    def start_monitor(context, port, profile, after):
+        """Show the serial output once flashing is done ("monitor" in the profile).
+
+        "monitor": true (115200 baud) or {"baudrate": 921600}. Not in batch
+        flashing, nor in a UI without a monitor view (the OLED).
+        """
+        monitor = profile.get("monitor")
+        main = context.main
+        if not monitor or not main.monitor_enabled or main.state.batch_flash:
+            return
+        baudrate = 115200
+        if isinstance(monitor, dict):
+            baudrate = int(monitor.get("baudrate", baudrate))
+        if after == "no-reset":
+            context.logs.append('Monitor: "after" is no-reset, so the firmware does not start')
+        context.logs.append(f"Monitor start on port {port} at {baudrate} baud")
+        context.monitor_proc = SerialMonitor(context, port, baudrate).start()

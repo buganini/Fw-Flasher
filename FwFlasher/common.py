@@ -5,7 +5,8 @@ import glob
 import serial
 import subprocess
 import json
-from threading import Timer
+import time
+from threading import Event, Thread, Timer
 
 try:
     base_path = sys._MEIPASS
@@ -74,6 +75,111 @@ def resource_path(relative_path):
 
     return os.path.join(base_path, relative_path)
 
+class SerialMonitor():
+    """Read a serial port into context.monitor_logs in a thread.
+
+    Stands in for a monitor process: context.monitor_proc holds it, and
+    terminate(), wait() and poll() behave like subprocess.Popen's.
+
+    DTR and RTS are kept deasserted, so opening the port does not reset an
+    ESP through its auto-reset circuit or hold it in the bootloader. The port
+    is reopened for a few seconds when it goes away, as a USB-Serial-JTAG
+    chip's does when it resets. While it runs, the port is in
+    main.monitor_ports, which list_ports does not open.
+    """
+    MAX_LINES = 2000
+    IDLE_FLUSH = 0.3
+
+    def __init__(self, context, port, baudrate=115200, reopen_timeout=5.0):
+        self.context = context
+        self.port = port
+        self.baudrate = baudrate
+        self.reopen_timeout = reopen_timeout
+        self._stop = Event()
+        self._thread = Thread(target=self._run, daemon=True)
+
+    def start(self):
+        self.context.main.monitor_ports.add(self.port)
+        self._thread.start()
+        return self
+
+    def terminate(self):
+        self._stop.set()
+
+    def wait(self, timeout=None):
+        self._thread.join(timeout)
+
+    def poll(self):
+        return None if self._thread.is_alive() else 0
+
+    def _open(self):
+        deadline = time.monotonic() + self.reopen_timeout
+        while not self._stop.is_set():
+            ser = serial.Serial()
+            ser.port = self.port
+            ser.baudrate = self.baudrate
+            ser.timeout = 0.1
+            ser.dtr = False
+            ser.rts = False
+            try:
+                ser.open()
+                return ser
+            except (OSError, serial.SerialException):
+                if time.monotonic() > deadline:
+                    return None
+                time.sleep(0.2)
+        return None
+
+    def _append(self, lines):
+        context = self.context
+        for line in lines:
+            context.monitor_logs.append(strip(line.decode("utf-8", errors="replace").rstrip("\r")))
+        if len(context.monitor_logs) > self.MAX_LINES * 5 // 4:
+            context.monitor_logs = list(context.monitor_logs[-self.MAX_LINES:])
+        context.main.wait()
+
+    def _run(self):
+        context = self.context
+        ser = None
+        buf = b""
+        last = time.monotonic()
+        try:
+            while not self._stop.is_set():
+                if ser is None:
+                    ser = self._open()
+                    if ser is None:
+                        if not self._stop.is_set():
+                            context.logs.append(f"Monitor: cannot open {self.port}")
+                        break
+                try:
+                    data = ser.read(ser.in_waiting or 1)
+                except (OSError, serial.SerialException):
+                    ser.close()
+                    ser = None
+                    continue
+                now = time.monotonic()
+                if data:
+                    last = now
+                    *lines, buf = (buf + data).split(b"\n")
+                    if lines:
+                        self._append(lines)
+                elif buf and now - last > self.IDLE_FLUSH:
+                    # A prompt or a line still being written: show it anyway.
+                    self._append([buf])
+                    buf = b""
+            if buf:
+                self._append([buf])
+        except Exception as e:
+            context.logs.append(f"Monitor: {e!r}")
+        finally:
+            if ser is not None:
+                ser.close()
+            context.main.monitor_ports.discard(self.port)
+            if context.monitor_proc is self:
+                context.monitor_proc = None
+            context.logs.append("Monitor stopped")
+
+
 class Backend():
     show_mac = False
     show_progress = False
@@ -87,7 +193,9 @@ class Backend():
     @staticmethod
     def list_ports(context, profile):
         result = []
-        working_ports = context.main.state.working_ports
+        # Ports being flashed or monitored are in use: opening them here
+        # would disturb that.
+        busy_ports = context.main.state.working_ports | context.main.monitor_ports
 
         if sys.platform.startswith('win'):
             from serial.tools import list_ports
@@ -102,7 +210,7 @@ class Backend():
             raise EnvironmentError('Unsupported platform')
 
         for port in ports:
-            if port in working_ports:
+            if port in busy_ports:
                 result.append(port)
                 continue
             try:

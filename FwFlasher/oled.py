@@ -122,6 +122,8 @@ def create(manifest=None):
         def __init__(self):
             super().__init__()
             self.init_core()
+            # No room for a monitor on the OLED.
+            self.monitor_enabled = False
             self.state.started = False
 
         @property
