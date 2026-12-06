@@ -37,6 +37,8 @@ Engineers deliver firmware and a manifest.json file for all the complicated sett
 
 ## Standalone OLED flasher (Raspberry Pi Zero)
 
+![Raspberry Pi Zero](screenshots/rpizero.png)
+
 A Raspberry Pi Zero (W / 2 W) with a [Waveshare 1.3inch OLED HAT](https://www.waveshare.com/wiki/1.3inch_OLED_HAT)
 (SH1106 128x64, joystick and keys) runs the flasher without a desktop. It shows the
 selected manifest item's name and description, then the progress and Done or Error.
