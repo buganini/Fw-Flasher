@@ -1,6 +1,8 @@
 Unreleased:
     * ESP: "monitor" option shows the serial output next to the log once flashing is done (DTR/RTS deasserted, so the chip is not reset); a line typed below it is sent with Enter, ending in the profile's "eol" (default CR LF). Not in batch flashing
     * Show the number of detected ports next to "Auto" in the port list
+    * Linux: list only USB serial ports (ttyACM*, ttyUSB*) for ESP, so Auto no longer picks or opens a board UART such as ttyAMA0
+    * Fix subcommands (esptool, openocd, dfu-util, pyocd) when started with python -m FwFlasher, as on the Raspberry Pi
     * Add a standalone OLED flasher for a Raspberry Pi Zero with the Waveshare 1.3inch OLED HAT (--oled; joystick selects the profile, press flashes), with deploy_rpizero.sh to prepare the SD card through cloud-init
     * deploy_rpizero.sh fetches a pinned PUI commit and cross-compiles its LVGL SPI module for the board (pi_zero_2w by default), cached by commit hash
     * Subcommands (esptool, openocd, ...) run without loading PySide6

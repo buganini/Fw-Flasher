@@ -18,7 +18,8 @@ import PUI.lvgl
 
 # Waveshare 1.3inch OLED HAT: 4-wire SPI on CE0, D/C on GPIO 24, reset on
 # GPIO 25. 8 px Unscii is the smallest font of the mono theme.
-DEFAULT_DRIVER = "sh1106#bus=spi4#spi_bus=0#spi_device=0#dc=24#reset=25#rotate=0#theme=mono#font_size=8"
+# The panel is turned 180 degrees on the HAT (the joystick is not).
+DEFAULT_DRIVER = "sh1106#bus=spi4#spi_bus=0#spi_device=0#dc=24#reset=25#rotate=180#theme=mono#font_size=8"
 
 # BCM numbers of the HAT's joystick; active low, needs pull-ups:
 #   gpio=6,19,5,26,13,21,20,16=pu  in /boot/firmware/config.txt
@@ -141,8 +142,17 @@ def create(manifest=None):
                     name = self.state.profile
                     desc = self.state.profiles[name].get("description", "")
                     Label(_fit(name, CHARS_PER_LINE))
-                    for line in _wrap(desc, CHARS_PER_LINE, DESCRIPTION_LINES):
+                    # Padded, so the port line stays on the fourth line.
+                    lines = _wrap(desc, CHARS_PER_LINE, DESCRIPTION_LINES)
+                    for line in lines + [""] * (DESCRIPTION_LINES - len(lines)):
                         Label(line)
+                    ports = self.state.ports
+                    if not ports:
+                        Label("Port not found")
+                    elif len(ports) == 1:
+                        Label(_fit(f"Port: {os.path.basename(ports[0])}", CHARS_PER_LINE))
+                    else:
+                        Label(f"Ports: {len(ports)}")
                     Spacer()
                     if not self.state.started:
                         Label(f"{names.index(name) + 1}/{len(names)}")
