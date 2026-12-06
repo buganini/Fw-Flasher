@@ -1,0 +1,101 @@
+Unreleased:
+    * ESP: "monitor" option shows the serial output next to the log once flashing is done (DTR/RTS deasserted, so the chip is not reset); a line typed below it is sent with Enter, ending in the profile's "eol" (default CR LF). Not in batch flashing
+    * Show the number of detected ports next to "Auto" in the port list
+    * Add a standalone OLED flasher for a Raspberry Pi Zero with the Waveshare 1.3inch OLED HAT (--oled; joystick selects the profile, press flashes), with deploy_rpizero.sh to prepare the SD card through cloud-init
+    * Subcommands (esptool, openocd, ...) run without loading PySide6
+    * ESP: apply "after" at the end of the whole procedure: with efuse burning the device was left in download mode; hard_reset is accepted as hard-reset
+    * Upgrade esptool to 5.7.0; progress is reported by a logger in the esptool process, and a non-zero exit code counts as a failure
+    * Upgrade PUI to 1.12: Enter in a focused text field no longer starts flashing
+    * DFU: prefer a native Homebrew dfu-util when packaging for macOS
+    * BMP: load multiple files; less verbose GDB/MI output; fix error detection
+    * OpenOCD: program multiple files; check that files exist before flashing
+    * Add "openocd" and "dfu-util" command line invokers (run the bundled tool)
+    * Text views are selectable
+    * Add per-backend documentation in doc/ (esp, bmp, openocd/pyocd, dfu)
+
+0.16:
+    * pyOCD: run in a separate process
+    * Time out a backend process that stops producing output
+    * Show the elapsed seconds
+
+0.15.2:
+    * Fix bundling pyOCD
+
+0.15.1:
+    * Fix bundling pyOCD
+    * Show the pyOCD version in the title
+
+0.15:
+    * Add a "pyocd" command line invoker
+    * End batch flashing when the profile is changed
+    * Update dependencies
+
+0.14.1:
+    * BMP monitor: don't output empty lines
+
+0.14:
+    * BMP: "monitor" option shows the RTT output; detect the RTT process ending; works on Windows
+    * BMP: fix context usage, improve the target power cycle
+    * ESP: don't output empty lines to the log
+
+0.13:
+    * ESP: show non-progress esptool output in the log
+    * Fix errors in the OpenOCD backend
+    * Update PUI
+
+0.12:
+    * Fix the macOS build and bundling esptool/espefuse
+    * main() takes the arguments without argv[0]
+
+0.11:
+    * Fix an error on Windows
+    * Fix the result status
+    * Packaged build has a console
+
+0.10:
+    * Show manifest load errors
+    * Fix the build
+
+0.9:
+    * Add the pyOCD backend: mass erase, nRF91 modem firmware update, load; frequency option; probe enumeration
+    * ESP: efuse burning, flash encryption and secure boot enablement; esptool runs in its own process; linear progress
+    * Batch flashing: flash every connected device, each with its own progress, status and log
+    * Watch ports; a port being flashed is not opened by port listing
+    * BMP: use GDB/MI instead of pexpect, with download progress
+    * Reload the manifest
+    * Hide the erase-flash option when the backend doesn't support it
+    * Upgrade esptool to 5.0.1
+
+0.8:
+    * Add the DFU backend (dfu-util): multiple files, relative paths, output check; bundled, static on Windows
+    * BMP: connect under reset (connect_rst)
+
+0.7:
+    * Enter starts flashing
+    * Use PySide6_Essentials instead of PySide6
+
+0.6:
+    * Load manifest/manifest.json if it exists
+    * OpenOCD: before/after scripting, program-offset
+    * Bundle esptool's stub flasher JSONs
+
+0.5:
+    * Add the OpenOCD backend: transport argument, CMSIS-DAP port enumeration, erase-flash; bundled
+    * BMP: port enumeration on Windows; load progress line by line
+    * erase-flash option in the manifest
+    * Clear the log when the profile is changed
+    * Open Manifest dialog filters JSON files; no hardcoded manifest.json
+    * Hide the Flash button until the profile is ready
+
+0.4:
+    * Fix finding arm-none-eabi-gdb
+
+0.3:
+    * Fix finding arm-none-eabi-gdb
+    * Add macOS entitlements and the licence
+
+0.2:
+    * Add exception handling
+
+0.1:
+    * First release: ESP backend (esptool, MAC display, erase-flash), Black Magic Probe backend (bundled arm-none-eabi-gdb), profiles from a JSON manifest, build-package.py
