@@ -20,7 +20,6 @@ import PUI.lvgl
 # character, so 32 instead of 16 characters fit a line.
 # The panel is turned 180 degrees on the HAT (the joystick is not).
 DEFAULT_DRIVER = "sh1106#bus=spi4#spi_bus=0#spi_device=0#dc=24#reset=25#rotate=180#theme=mono#font=tom_thumb"
-FONT = "pui_font_tom_thumb"
 
 # BCM numbers of the HAT's joystick; active low, needs pull-ups:
 #   gpio=6,19,5,26,13,21,20,16=pu  in /boot/firmware/config.txt
@@ -36,10 +35,10 @@ ROW_HEIGHT = 6
 
 
 def _width(text):
-    """Pixel width of text in FONT."""
+    """Pixel width of text in the theme's font (font= in the driver string)."""
     from PUI.lvgl.base import ffi, lib
     size = ffi.new("lv_point_t *")
-    lib.lv_text_get_size(size, str(text).encode(), ffi.addressof(lib, FONT), 0, 0, 1 << 20, 0)
+    lib.lv_text_get_size(size, str(text).encode(), lib.pui_lvgl_font(), 0, 0, 1 << 20, 0)
     return size.x
 
 
@@ -157,6 +156,14 @@ def create(manifest=None):
             # No room for a monitor on the OLED.
             self.monitor_enabled = False
             self.state.started = False
+
+        def update(self, prev=None):
+            first = self.ui is None
+            super().update(prev)
+            if first:
+                # The first content is declared before the display (and its
+                # font) exists, so the lines were cut with the default font.
+                self.redraw()
 
         @property
         def busy(self):

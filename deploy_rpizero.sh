@@ -36,7 +36,7 @@ manifest=${MANIFEST_DIR:-$here/manifest}
 src=$here/rpizero
 
 # PUI 1.12 + docs.
-pui_commit=${PUI_COMMIT:-e280345bd940c271265343db88942c0771a4a069}
+pui_commit=${PUI_COMMIT:-603c0093dcb2008f278f69c7f8b44334ebaa2e4d}
 pui_repo=${PUI_REPO:-https://github.com/buganini/PUI.git}
 board=${PI_BOARD:-pi_zero_2w}
 if [[ -x $here/env/bin/python ]]; then
