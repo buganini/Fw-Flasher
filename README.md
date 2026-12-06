@@ -1,7 +1,18 @@
 # FW Flasher
 
 ## Use case
-Engineers deliver firmware and a manifest.json file for all the complicated settings, while other non-technical people perform the firmware flashing with simple clicks.
+Engineers put the firmware files and all the complicated settings (backend, offsets,
+eFuses, probe options) into a `manifest.json`. People who are not firmware engineers
+then flash devices by picking a profile and pressing a button, without a toolchain or
+command line.
+
+* **Desk or lab:** the desktop app on Linux, macOS or Windows. Choose a profile and a
+  port, then press Flash; ESP profiles can show the serial monitor afterwards.
+* **Production line:** batch flashing on a PC, where every newly connected device is
+  flashed automatically, each with its own progress and result.
+* **Standalone station:** a [Raspberry Pi Zero with an OLED HAT](#standalone-oled-flasher-raspberry-pi-zero)
+  runs the flasher without a PC or screen. The joystick picks the profile and a press
+  flashes the device plugged into its USB port.
 
 ## Features
 * Config with [JSON file](https://github.com/buganini/Fw-Flasher/blob/main/manifest.json)
