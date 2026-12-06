@@ -166,7 +166,8 @@ def create(manifest=None):
             self.state.started = False
             self.changeProfile(None)
 
-        def start(self):
+        # Not start(): Application.run() calls start() to enter the main loop.
+        def start_flash(self):
             if self.busy or not self.state.profiles:
                 return
             self.context.logs = []
@@ -191,7 +192,7 @@ def create(manifest=None):
             elif pin == KEY_DOWN:
                 self.select(1)
             elif pin == KEY_PRESS:
-                self.start()
+                self.start_flash()
 
     ui = OLED()
     if manifest:
