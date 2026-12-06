@@ -8,11 +8,17 @@ import json
 import time
 from threading import Event, Thread, Timer
 
+# How to run ourselves again for a subcommand (esptool, openocd, ...).
 try:
     base_path = sys._MEIPASS
     ARGV0 = [sys.argv[0]]
 except Exception:
-    ARGV0 = [sys.executable, sys.argv[0]]
+    if sys.argv[0] in ("-m", "-c", "") or os.path.basename(sys.argv[0]) == "__main__.py":
+        # python -m FwFlasher: sys.argv[0] is still "-m" while the package
+        # is imported, and __main__.py cannot run as a script.
+        ARGV0 = [sys.executable, "-m", __package__ or "FwFlasher"]
+    else:
+        ARGV0 = [sys.executable, sys.argv[0]]
 
 def spawn(command, print_output=True, timeout=30, **kwargs):
     process = subprocess.Popen(
