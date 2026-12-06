@@ -221,7 +221,12 @@ class Backend():
             from serial.tools import list_ports
             ports = list_ports.comports()
             ports = [p.name for p in ports if p.vid]
-        elif sys.platform.startswith('linux') or sys.platform.startswith('cygwin'):
+        elif sys.platform.startswith('linux'):
+            # USB serial devices only (ttyACM*, ttyUSB*): not the board's
+            # own UARTs such as ttyAMA0 (Bluetooth on a Pi) or ttyS0.
+            from serial.tools import list_ports
+            ports = sorted(p.device for p in list_ports.comports() if p.vid)
+        elif sys.platform.startswith('cygwin'):
             # this excludes your current terminal "/dev/tty"
             ports = glob.glob('/dev/tty[A-Za-z]*')
         elif sys.platform.startswith('darwin'):
