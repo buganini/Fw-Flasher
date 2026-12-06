@@ -405,17 +405,20 @@ class ESPBackend(Backend):
     def start_monitor(context, port, profile, after):
         """Show the serial output once flashing is done ("monitor" in the profile).
 
-        "monitor": true (115200 baud) or {"baudrate": 921600}. Not in batch
-        flashing, nor in a UI without a monitor view (the OLED).
+        "monitor": true (115200 baud, lines sent end in CR LF) or
+        {"baudrate": 921600, "eol": "\n"}. Not in batch flashing, nor in a UI
+        without a monitor view (the OLED).
         """
         monitor = profile.get("monitor")
         main = context.main
         if not monitor or not main.monitor_enabled or main.state.batch_flash:
             return
         baudrate = 115200
+        eol = "\r\n"
         if isinstance(monitor, dict):
             baudrate = int(monitor.get("baudrate", baudrate))
+            eol = monitor.get("eol", eol)
         if after == "no-reset":
             context.logs.append('Monitor: "after" is no-reset, so the firmware does not start')
         context.logs.append(f"Monitor start on port {port} at {baudrate} baud")
-        context.monitor_proc = SerialMonitor(context, port, baudrate).start()
+        context.monitor_proc = SerialMonitor(context, port, baudrate, eol).start()

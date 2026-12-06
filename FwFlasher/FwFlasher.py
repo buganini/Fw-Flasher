@@ -12,6 +12,7 @@ class UI(FlasherCore, Application):
     def __init__(self):
         super().__init__(icon=resource_path("icon.ico"))
         self.init_core()
+        self.state.monitor_input = ""
 
     def content(self):
         title = f"Firmware Flasher v{VERSION} (esptool {esptool.__version__}, PyOCD {pyocd.__version__}, PUI {PUI.__version__} {PUI_BACKEND})"
@@ -89,14 +90,29 @@ class UI(FlasherCore, Application):
                             Text("\n".join(self.context.logs), selectable=True)
 
                         if self.backend and self.backend.show_monitor and self.state.profile and self.state.profiles[self.state.profile].get("monitor"):
-                            with Scroll().layout(weight=1).scrollY(Scroll.END):
-                                Text("\n".join(self.context.monitor_logs), selectable=True)
+                            with VBox().layout(weight=1):
+                                with Scroll().layout(weight=1).scrollY(Scroll.END):
+                                    Text("\n".join(self.context.monitor_logs), selectable=True)
+                                # Only a serial monitor can send (BMP's RTT view cannot).
+                                if hasattr(self.context.monitor_proc, "send"):
+                                    TextField(self.state("monitor_input"), placeholder="Enter to send").ref("fwflasher.monitor_input").submit(lambda e: self.monitor_send())
 
 
     def set_focus(self, context):
         self.state.focus = context
 
+    def monitor_send(self):
+        proc = self.context.monitor_proc
+        text = self.state.monitor_input
+        if proc and proc.send(text):
+            self.state.monitor_input = ""
+        else:
+            self.context.logs.append("Monitor: not connected, nothing sent")
+        # Keep typing: editing finished took the focus away.
+        ref("fwflasher.monitor_input").focus()
+
     def keypress(self, e):
+        # A focused TextField keeps Enter to itself (PUI 1.12).
         if e.text == "\r":
             self.flash()
 

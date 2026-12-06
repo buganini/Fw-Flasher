@@ -78,7 +78,8 @@ are burned.
 * monitor
 
 show the serial output next to the log once flashing is done: `true` (115200 baud) or
-`{"baudrate": 921600}`. It reads the port used for flashing, with DTR and RTS deasserted so the
+`{"baudrate": 921600, "eol": "\n"}`. A line typed below it is sent with Enter, ending
+in `eol` (default `"\r\n"`). It reads the port used for flashing, with DTR and RTS deasserted so the
 chip is not reset, until the next flash, a profile change or the port goes away. Not in batch
 flashing, nor on the OLED flasher. With `"after": "no-reset"` the firmware does not start.
 

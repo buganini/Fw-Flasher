@@ -90,11 +90,13 @@ class SerialMonitor():
     MAX_LINES = 2000
     IDLE_FLUSH = 0.3
 
-    def __init__(self, context, port, baudrate=115200, reopen_timeout=5.0):
+    def __init__(self, context, port, baudrate=115200, eol="\r\n", reopen_timeout=5.0):
         self.context = context
         self.port = port
         self.baudrate = baudrate
+        self.eol = eol
         self.reopen_timeout = reopen_timeout
+        self._ser = None
         self._stop = Event()
         self._thread = Thread(target=self._run, daemon=True)
 
@@ -111,6 +113,17 @@ class SerialMonitor():
 
     def poll(self):
         return None if self._thread.is_alive() else 0
+
+    def send(self, text):
+        """Write a line to the device; False when the port is not open."""
+        ser = self._ser
+        if ser is None:
+            return False
+        try:
+            ser.write((text + self.eol).encode("utf-8"))
+            return True
+        except (OSError, serial.SerialException):
+            return False
 
     def _open(self):
         deadline = time.monotonic() + self.reopen_timeout
@@ -146,7 +159,7 @@ class SerialMonitor():
         try:
             while not self._stop.is_set():
                 if ser is None:
-                    ser = self._open()
+                    ser = self._ser = self._open()
                     if ser is None:
                         if not self._stop.is_set():
                             context.logs.append(f"Monitor: cannot open {self.port}")
@@ -155,7 +168,7 @@ class SerialMonitor():
                     data = ser.read(ser.in_waiting or 1)
                 except (OSError, serial.SerialException):
                     ser.close()
-                    ser = None
+                    ser = self._ser = None
                     continue
                 now = time.monotonic()
                 if data:
@@ -172,6 +185,7 @@ class SerialMonitor():
         except Exception as e:
             context.logs.append(f"Monitor: {e!r}")
         finally:
+            self._ser = None
             if ser is not None:
                 ser.close()
             context.main.monitor_ports.discard(self.port)
