@@ -2,6 +2,7 @@ Unreleased:
     * ESP: "monitor" option shows the serial output next to the log once flashing is done (DTR/RTS deasserted, so the chip is not reset); a line typed below it is sent with Enter, ending in the profile's "eol" (default CR LF). Not in batch flashing
     * Show the number of detected ports next to "Auto" in the port list
     * Add a standalone OLED flasher for a Raspberry Pi Zero with the Waveshare 1.3inch OLED HAT (--oled; joystick selects the profile, press flashes), with deploy_rpizero.sh to prepare the SD card through cloud-init
+    * deploy_rpizero.sh fetches a pinned PUI commit and cross-compiles its LVGL SPI module for the board (pi_zero_2w by default), cached by commit hash
     * Subcommands (esptool, openocd, ...) run without loading PySide6
     * ESP: apply "after" at the end of the whole procedure: with efuse burning the device was left in download mode; hard_reset is accepted as hard-reset
     * Upgrade esptool to 5.7.0; progress is reported by a logger in the esptool process, and a non-zero exit code counts as a failure

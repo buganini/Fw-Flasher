@@ -6,7 +6,7 @@ press starts flashing.
 
     python -m FwFlasher --oled [--driver <PUI LVGL driver>] [manifest.json]
 
-Needs a PUI checkout with the LVGL SPI build (make build_lvgl_spi) on the Pi.
+Needs PUI with the LVGL SPI module for the Pi (deploy_rpizero.sh builds it).
 """
 import os
 import sys

@@ -49,9 +49,7 @@ It uses PUI's LVGL backend; the OLED UI is `python -m FwFlasher --oled [manifest
 ### Preparing the SD card
 
 Flash Raspberry Pi OS Lite with Raspberry Pi Imager and set a user and Wi-Fi there.
-Build PUI's LVGL SPI library for the board in a PUI checkout next to this one
-(`make build_lvgl_spi_pi_zero_2w` for 64-bit, `make build_lvgl_spi_pi_zero_w` for
-32-bit), re-insert the card, then:
+Re-insert the card, then:
 
 ```sh
 ./deploy_rpizero.sh /Volumes/bootfs
@@ -61,7 +59,18 @@ It replaces `config.txt` (SPI on, pull-ups for the joystick and keys, USB host o
 the data port; the original is kept as `config.txt.orig`), copies `startup.sh`,
 `init_fw_flasher.sh` and `vendor-data` from `rpizero/bootfs/`, and syncs
 `fw-flasher/` (the FwFlasher and PUI packages and `manifest/`) to the boot partition.
-`PUI_DIR` and `MANIFEST_DIR` override where PUI and the manifest come from.
+`MANIFEST_DIR` overrides where the manifest comes from: on the card it is
+`fw-flasher/manifest/manifest.json`, with its firmware files next to it.
+
+PUI is the commit pinned in the script (`PUI_COMMIT`, a full hash), fetched from
+GitHub (`PUI_REPO`, which can also be a local checkout such as `../PUI`). Its LVGL
+SPI module is cross-compiled for the board (`PI_BOARD`: `pi_zero_2w`, the default,
+for the 64-bit OS, or `pi_zero_w` for 32-bit) with PUI's
+`make build_lvgl_spi_<board>`, which needs Homebrew's `llvm`, `lld` and `cmake`, and
+cffi in `LVGL_PYTHON` (default `./env/bin/python`). Both are cached by commit hash
+in `build/rpizero/pui-<hash>/`; the LVGL source and the Raspberry Pi OS sysroot
+there are shared, so only the first build downloads them (a few minutes). Only the
+board's module is copied to the card.
 
 On the first boot cloud-init runs `vendor-data`: it installs `bootfs-startup.service`,
 which runs `startup.sh` (and so the flasher) on every boot, and runs
