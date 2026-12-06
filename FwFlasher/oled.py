@@ -11,15 +11,16 @@ Needs PUI with the LVGL SPI module for the Pi (deploy_rpizero.sh builds it).
 import os
 import sys
 import time
-import textwrap
 from threading import Thread
 
 import PUI.lvgl
 
 # Waveshare 1.3inch OLED HAT: 4-wire SPI on CE0, D/C on GPIO 24, reset on
-# GPIO 25. 8 px Unscii is the smallest font of the mono theme.
+# GPIO 25. Tom Thumb 3x5 rather than the mono theme's Unscii 8: 4 px per
+# character, so 32 instead of 16 characters fit a line.
 # The panel is turned 180 degrees on the HAT (the joystick is not).
-DEFAULT_DRIVER = "sh1106#bus=spi4#spi_bus=0#spi_device=0#dc=24#reset=25#rotate=180#theme=mono#font_size=8"
+DEFAULT_DRIVER = "sh1106#bus=spi4#spi_bus=0#spi_device=0#dc=24#reset=25#rotate=180#theme=mono#font=tom_thumb"
+FONT = "pui_font_tom_thumb"
 
 # BCM numbers of the HAT's joystick; active low, needs pull-ups:
 #   gpio=6,19,5,26,13,21,20,16=pu  in /boot/firmware/config.txt
@@ -27,25 +28,55 @@ KEY_UP = 6
 KEY_DOWN = 19
 KEY_PRESS = 13
 
-# 8 px font on a 128 px wide panel.
-CHARS_PER_LINE = 16
+PANEL_WIDTH = 128
 DESCRIPTION_LINES = 2
-ROW_GAP = 4
+# Tom Thumb lines are 6 px high: 5 rows and 4 gaps of 8 px fill 64 px.
+ROW_GAP = 8
+ROW_HEIGHT = 6
 
 
-def _fit(text, chars):
+def _width(text):
+    """Pixel width of text in FONT."""
+    from PUI.lvgl.base import ffi, lib
+    size = ffi.new("lv_point_t *")
+    lib.lv_text_get_size(size, str(text).encode(), ffi.addressof(lib, FONT), 0, 0, 1 << 20, 0)
+    return size.x
+
+
+def _fit(text, width=PANEL_WIDTH):
+    """Text on one line, cut and marked with "~" if it is too wide."""
     text = " ".join(str(text).split())
-    if len(text) <= chars:
+    if _width(text) <= width:
         return text
-    return text[:chars - 1] + "~"
+    while text and _width(text + "~") > width:
+        text = text[:-1]
+    return text.rstrip() + "~"
 
 
-def _wrap(text, chars, lines):
+def _wrap(text, lines, width=PANEL_WIDTH):
     """Word-wrap text into at most `lines` lines, marking a cut with "~"."""
-    wrapped = textwrap.wrap(str(text), chars, break_long_words=True)
+    wrapped = []
+    line = ""
+    for word in str(text).split():
+        candidate = f"{line} {word}" if line else word
+        if _width(candidate) <= width:
+            line = candidate
+            continue
+        if line:
+            wrapped.append(line)
+        # A word wider than a line is broken.
+        while _width(word) > width:
+            cut = len(word)
+            while cut > 1 and _width(word[:cut]) > width:
+                cut -= 1
+            wrapped.append(word[:cut])
+            word = word[cut:]
+        line = word
+    if line:
+        wrapped.append(line)
     if len(wrapped) > lines:
         wrapped = wrapped[:lines]
-        wrapped[-1] = _fit(wrapped[-1] + " ~", chars)
+        wrapped[-1] = _fit(wrapped[-1] + " ~", width)
     return wrapped
 
 
@@ -115,7 +146,7 @@ class SysfsKeys():
 
 def create(manifest=None):
     """Build the OLED app (the driver must already be chosen)."""
-    from PUI.lvgl import Application, Window, VBox, HBox, Label, ProgressBar, Spacer
+    from PUI.lvgl import Application, Window, VBox, HBox, Label, ProgressBar
     from .core import FlasherCore
     from . import DEFAULT_MANIFEST
 
@@ -133,7 +164,7 @@ def create(manifest=None):
 
         def content(self):
             with Window():
-                # No outer padding and tight rows: 64 px holds 5 rows of 8 px text.
+                # No outer padding and tight rows: 64 px holds 5 rows of text.
                 with VBox(gap=ROW_GAP).layout(padding=0):
                     names = list(self.state.profiles.keys())
                     if not names:
@@ -141,24 +172,23 @@ def create(manifest=None):
                         return
                     name = self.state.profile
                     desc = self.state.profiles[name].get("description", "")
-                    Label(_fit(name, CHARS_PER_LINE))
+                    Label(_fit(name))
                     # Padded, so the port line stays on the fourth line.
-                    lines = _wrap(desc, CHARS_PER_LINE, DESCRIPTION_LINES)
+                    lines = _wrap(desc, DESCRIPTION_LINES)
                     for line in lines + [""] * (DESCRIPTION_LINES - len(lines)):
                         Label(line)
                     ports = self.state.ports
                     if not ports:
                         Label("Port not found")
                     elif len(ports) == 1:
-                        Label(_fit(f"Port: {os.path.basename(ports[0])}", CHARS_PER_LINE))
+                        Label(_fit(f"Port: {os.path.basename(ports[0])}"))
                     else:
                         Label(f"Ports: {len(ports)}")
-                    Spacer()
                     if not self.state.started:
                         Label(f"{names.index(name) + 1}/{len(names)}")
                     elif not self.context.done:
-                        with HBox(gap=ROW_GAP):
-                            ProgressBar(progress=self.context.progress, maximum=100).layout(weight=1)
+                        with HBox(gap=4):
+                            ProgressBar(progress=self.context.progress, maximum=100).layout(weight=1, height=ROW_HEIGHT)
                             Label(f"{int(self.context.progress):3d}%")
                     elif self.context.ok:
                         Label("Done")
