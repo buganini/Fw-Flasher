@@ -8,10 +8,20 @@ import json
 import time
 from threading import Event, Thread, Timer
 
+# The Linux AppImage (tools/linux_appimage.py) sets APPDIR; the PyInstaller
+# bundle is inside it.
+IN_APPIMAGE = bool(
+    hasattr(sys, "_MEIPASS") and os.environ.get("APPDIR")
+    and os.path.realpath(sys._MEIPASS).startswith(os.path.realpath(os.environ["APPDIR"]) + os.sep))
+
 # How to run ourselves again for a subcommand (esptool, openocd, ...).
 try:
     base_path = sys._MEIPASS
-    ARGV0 = [sys.argv[0]]
+    if IN_APPIMAGE:
+        # The sharun launcher, which runs the bundle with its own glibc.
+        ARGV0 = [os.path.join(os.environ["APPDIR"], "bin", "FwFlasher")]
+    else:
+        ARGV0 = [sys.argv[0]]
 except Exception:
     if sys.argv[0] in ("-m", "-c", "") or os.path.basename(sys.argv[0]) == "__main__.py":
         # python -m FwFlasher: sys.argv[0] is still "-m" while the package
@@ -20,7 +30,26 @@ except Exception:
     else:
         ARGV0 = [sys.executable, sys.argv[0]]
 
+def child_env():
+    """Environment for processes we start.
+
+    In the AppImage, PyInstaller's LD_LIBRARY_PATH points at _internal, which
+    holds the bundled glibc: a host program (/bin/sh running a tool wrapper)
+    must not load it. The tools themselves run through sharun, which sets up
+    their libraries on its own.
+    """
+    if not IN_APPIMAGE:
+        return None
+    env = dict(os.environ)
+    orig = env.pop("LD_LIBRARY_PATH_ORIG", None)
+    if orig:
+        env["LD_LIBRARY_PATH"] = orig
+    else:
+        env.pop("LD_LIBRARY_PATH", None)
+    return env
+
 def spawn(command, print_output=True, timeout=30, **kwargs):
+    kwargs.setdefault("env", child_env())
     process = subprocess.Popen(
         command,
         stdout=subprocess.PIPE,

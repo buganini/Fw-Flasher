@@ -94,6 +94,16 @@ pyinstaller_main_args = [
 print(pyinstaller_main_args)
 PyInstaller.__main__.run(pyinstaller_main_args)
 
+# Linux: an AppImage with its own glibc and libraries (sharun) on dwarfs.
+## needs file, readelf (binutils), patchelf and ldd; x86_64 only
+if platform.system() == "Linux":
+    from pathlib import Path
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools"))
+    from linux_appimage import build_appimage
+
+    base = Path(__file__).resolve().parent
+    print(build_appimage(base / "dist/FwFlasher", base / "dist", base / "build/linux-tools"))
+
 if codesign_identity:
     for path in itertools.chain(
         glob.glob("dist/FwFlasher.app/**/*.so", recursive=True),

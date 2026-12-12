@@ -113,4 +113,13 @@ up again (and run Imager's `user-data`, which regenerates the SSH host keys).
     * **macOS:** Install with Homebrew: `brew install dfu-util`.
     * **Windows / Linux:** Download [dfu-util](https://dfu-util.sourceforge.net/releases/) and extract it to the root of the FwFlasher so that `dfu-util` is in the `dfu-util-X.Y-binaries/osname/` directory.
 
+On Linux (x86_64), `build-package.py` then makes `dist/FwFlasher-<version>-x86_64.AppImage`
+with `tools/linux_appimage.py`: [sharun](https://github.com/VHSgunzo/sharun) bundles
+glibc and every native library, also for the bundled openocd, dfu-util and
+arm-none-eabi-gdb, so it runs on older distributions too; the AppDir is packed with
+[DwarFS](https://github.com/mhx/dwarfs) behind [uruntime](https://github.com/VHSgunzo/uruntime),
+which falls back to extracting itself without FUSE. It needs `file`, `readelf`,
+`patchelf` and `ldd`; sharun, uruntime and DwarFS are downloaded (checksums pinned) to
+`build/linux-tools/`.
+
 `build-package.py` bundles dfu-util and its non-system shared-library dependencies (including Homebrew's libusb) through PyInstaller. End users do not need Homebrew or a separate dfu-util installation. Build with a dfu-util binary matching the package's CPU architecture; a native Homebrew install normally provides this.
