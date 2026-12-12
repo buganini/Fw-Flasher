@@ -6,6 +6,7 @@ Unreleased:
     * Add a standalone OLED flasher for a Raspberry Pi Zero with the Waveshare 1.3inch OLED HAT (--oled; joystick selects the profile, press flashes), with deploy_rpizero.sh to prepare the SD card through cloud-init
     * OLED: Tom Thumb 3x5 font (PUI font=tom_thumb), 32 characters per line; lines are cut by pixel width
     * deploy_rpizero.sh fetches a pinned PUI commit and cross-compiles its LVGL SPI module for the board (pi_zero_2w by default), cached by commit hash
+    * deploy_rpizero.sh keeps a manifest already on the card (fw-flasher/manifest/ not empty) instead of overwriting it, and no longer copies macOS .DS_Store files
     * Subcommands (esptool, openocd, ...) run without loading PySide6
     * ESP: apply "after" at the end of the whole procedure: with efuse burning the device was left in download mode; hard_reset is accepted as hard-reset
     * Upgrade esptool to 5.7.0; progress is reported by a logger in the esptool process, and a non-zero exit code counts as a failure

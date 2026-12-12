@@ -71,9 +71,12 @@ Re-insert the card, then:
 It replaces `config.txt` (SPI on, pull-ups for the joystick and keys, USB host on
 the data port; the original is kept as `config.txt.orig`), copies `startup.sh`,
 `init_fw_flasher.sh` and `vendor-data` from `rpizero/bootfs/`, and syncs
-`fw-flasher/` (the FwFlasher and PUI packages and `manifest/`) to the boot partition.
+`fw-flasher/` (the FwFlasher and PUI packages, and `manifest/` the first time) to the boot partition.
 `MANIFEST_DIR` overrides where the manifest comes from: on the card it is
-`fw-flasher/manifest/manifest.json`, with its firmware files next to it.
+`fw-flasher/manifest/manifest.json`, with its firmware files next to it. It is copied
+only to a card without a `fw-flasher/manifest/` (or with an empty one): a manifest
+already on the card, perhaps changed there, is kept. To replace it, delete
+`fw-flasher/manifest/` on the card and deploy again.
 
 PUI is the commit pinned in the script (`PUI_COMMIT`, a full hash), fetched from
 GitHub (`PUI_REPO`, which can also be a local checkout such as `../PUI`). Its LVGL

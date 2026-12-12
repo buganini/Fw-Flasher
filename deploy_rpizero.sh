@@ -18,8 +18,9 @@
 #   the firmware reads it before Linux starts, so it is right from the first
 #   boot.
 # - startup.sh, init_fw_flasher.sh and vendor-data are copied, and
-#   fw-flasher/ is synced: the FwFlasher and PUI packages, requirements.txt
-#   and manifest/.
+#   fw-flasher/ is synced: the FwFlasher and PUI packages and
+#   requirements.txt. manifest/ is copied only if the card has no
+#   fw-flasher/manifest/ or an empty one: one already there is kept.
 # - The instance-id becomes fw-flasher-<hash of vendor-data,
 #   init_fw_flasher.sh and requirements.txt>, so cloud-init runs the setup
 #   again when one of them changed or another deploy script (remote-control's
@@ -64,9 +65,16 @@ for f in cmdline.txt config.txt meta-data user-data; do
     fi
 done
 
-if [[ ! -f $manifest/manifest.json ]]; then
-    echo "no manifest.json in $manifest (set MANIFEST_DIR)" >&2
-    exit 1
+# A manifest already on the card is kept (see below); otherwise one is needed.
+# Hidden files (macOS's .DS_Store, ._*) do not count.
+if [[ -n $(find "$boot/fw-flasher/manifest" -mindepth 1 -maxdepth 1 ! -name '.*' 2>/dev/null | head -1) ]]; then
+    keep_manifest=1
+else
+    keep_manifest=0
+    if [[ ! -f $manifest/manifest.json ]]; then
+        echo "no manifest.json in $manifest (set MANIFEST_DIR)" >&2
+        exit 1
+    fi
 fi
 
 # PUI at pui_commit, with the LVGL SPI module for the board.
@@ -110,13 +118,22 @@ sync_dir() {
     shift 2
     rsync -rt --modify-window=1 --delete "$@" \
         --exclude __pycache__ --exclude '*.pyc' --exclude '*-darwin.so' \
+        --exclude .DS_Store --exclude '._*' \
         "$from/" "$to/"
 }
 mkdir -p "$boot/fw-flasher"
 sync_dir "$here/FwFlasher" "$boot/fw-flasher/FwFlasher"
 # Only the board's module: no other boards' or the host's builds.
 sync_dir "$pui/PUI" "$boot/fw-flasher/PUI" --include "$(basename "$so")" --exclude '*.so'
-sync_dir "$manifest" "$boot/fw-flasher/manifest"
+# The manifest on the card may have been changed there (other firmware):
+# it is only copied to a card without one.
+if (( keep_manifest )); then
+    echo "fw-flasher/manifest/ is already on the card and not empty: left as it is"
+    manifest_note="manifest kept"
+else
+    sync_dir "$manifest" "$boot/fw-flasher/manifest"
+    manifest_note="manifest copied"
+fi
 cp "$src/requirements.txt" "$boot/fw-flasher/requirements.txt"
 
 # instance-id: fw-flasher-<first 12 hex of sha256(setup files)>. Imager puts
@@ -136,5 +153,5 @@ else
 fi
 
 echo "config.txt replaced; startup.sh, init_fw_flasher.sh and vendor-data copied;" \
-     "fw-flasher/ (FwFlasher, PUI ${pui_commit:0:7} for $board, manifest) synced."
+     "fw-flasher/ (FwFlasher, PUI ${pui_commit:0:7} for $board) synced; $manifest_note."
 echo "instance-id: $iid"
