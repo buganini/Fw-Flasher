@@ -32,6 +32,8 @@ DESCRIPTION_LINES = 2
 # Tom Thumb lines are 6 px high: 5 rows and 4 gaps of 8 px fill 64 px.
 ROW_GAP = 8
 ROW_HEIGHT = 6
+# Done or Error is cleared once a port has been gone this long.
+UNPLUG_SECONDS = 2
 
 
 def _width(text):
@@ -156,6 +158,7 @@ def create(manifest=None):
             # No room for a monitor on the OLED.
             self.monitor_enabled = False
             self.state.started = False
+            Thread(target=self.clear_on_unplug, daemon=True).start()
 
         def update(self, prev=None):
             first = self.ui is None
@@ -227,6 +230,31 @@ def create(manifest=None):
                 self.context.ok = False
                 self.context.done = True
             Thread(target=self.report, daemon=True).start()
+
+        def clear_on_unplug(self):
+            """Go back from Done or Error to the item number once a port that
+            was there after flashing is gone: the device was unplugged.
+
+            Gone for UNPLUG_SECONDS, so a chip re-enumerating after its reset
+            (USB-Serial-JTAG) does not count.
+            """
+            seen = set()
+            gone_since = None
+            while True:
+                time.sleep(0.2)
+                if not (self.state.started and self.context.done):
+                    seen, gone_since = set(), None
+                    continue
+                ports = set(self.state.ports)
+                if seen - ports:
+                    if gone_since is None:
+                        gone_since = time.monotonic()
+                    elif time.monotonic() - gone_since >= UNPLUG_SECONDS:
+                        self.state.started = False
+                        continue
+                else:
+                    gone_since = None
+                seen |= ports
 
         def report(self):
             while not self.context.done:
