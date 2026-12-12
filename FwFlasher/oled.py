@@ -2,7 +2,8 @@
 
 Shows the selected manifest item's name and description and the flashing
 progress, then Done or Error. Joystick up/down selects the item, joystick
-press starts flashing.
+press starts flashing. KEY1 turns AUTO on or off: a newly connected device
+is then flashed as soon as its port shows up.
 
     python -m FwFlasher --oled [--driver <PUI LVGL driver>] [manifest.json]
 
@@ -21,19 +22,21 @@ import PUI.lvgl
 # The panel is turned 180 degrees on the HAT (the joystick is not).
 DEFAULT_DRIVER = "sh1106#bus=spi4#spi_bus=0#spi_device=0#dc=24#reset=25#rotate=180#theme=mono#font=tom_thumb"
 
-# BCM numbers of the HAT's joystick; active low, needs pull-ups:
+# BCM numbers of the HAT's joystick and KEY1; active low, needs pull-ups:
 #   gpio=6,19,5,26,13,21,20,16=pu  in /boot/firmware/config.txt
 KEY_UP = 6
 KEY_DOWN = 19
 KEY_PRESS = 13
+KEY1 = 21
 
 PANEL_WIDTH = 128
 DESCRIPTION_LINES = 2
 # Tom Thumb lines are 6 px high: 5 rows and 4 gaps of 8 px fill 64 px.
 ROW_GAP = 8
 ROW_HEIGHT = 6
-# Done or Error is cleared once a port has been gone this long.
-UNPLUG_SECONDS = 2
+# Done or Error is cleared once a port has been gone this long: longer than
+# a chip's reset after flashing, or AUTO would flash it again.
+UNPLUG_SECONDS = 10
 
 
 def _width(text):
@@ -158,7 +161,8 @@ def create(manifest=None):
             # No room for a monitor on the OLED.
             self.monitor_enabled = False
             self.state.started = False
-            Thread(target=self.clear_on_unplug, daemon=True).start()
+            self.state.auto = False
+            Thread(target=self.watch_ports, daemon=True).start()
 
         def update(self, prev=None):
             first = self.ui is None
@@ -189,11 +193,17 @@ def create(manifest=None):
                         Label(line)
                     ports = self.state.ports
                     if not ports:
-                        Label("Port not found")
+                        port = "Port not found"
                     elif len(ports) == 1:
-                        Label(_fit(f"Port: {os.path.basename(ports[0])}"))
+                        port = f"Port: {os.path.basename(ports[0])}"
                     else:
-                        Label(f"Ports: {len(ports)}")
+                        port = f"Ports: {len(ports)}"
+                    if self.state.auto:
+                        with HBox(gap=4):
+                            Label(_fit(port, PANEL_WIDTH - 4 - _width("AUTO"))).layout(weight=1)
+                            Label("AUTO")
+                    else:
+                        Label(_fit(port))
                     if not self.state.started:
                         Label(f"{names.index(name) + 1}/{len(names)}")
                     elif not self.context.done:
@@ -231,21 +241,34 @@ def create(manifest=None):
                 self.context.done = True
             Thread(target=self.report, daemon=True).start()
 
-        def clear_on_unplug(self):
-            """Go back from Done or Error to the item number once a port that
-            was there after flashing is gone: the device was unplugged.
+        def watch_ports(self):
+            """Follow the ports for Done/Error and AUTO.
 
-            Gone for UNPLUG_SECONDS, so a chip re-enumerating after its reset
-            (USB-Serial-JTAG) does not count.
+            After flashing, Done or Error goes back to the item number once a
+            port that was there is gone for UNPLUG_SECONDS: the device was
+            unplugged, not just reset (a USB-Serial-JTAG chip re-enumerates).
+            While idle with AUTO on, a port that was not there before starts
+            flashing; devices already connected when AUTO is turned on or the
+            screen goes idle are not flashed.
             """
-            seen = set()
+            seen = set()        # ports since flashing finished
             gone_since = None
+            idle_ports = None   # ports while idle, None: not idle
             while True:
                 time.sleep(0.2)
-                if not (self.state.started and self.context.done):
+                ports = set(self.state.ports)
+                if not self.state.started:
+                    if idle_ports is not None and self.state.auto and ports - idle_ports:
+                        idle_ports = None
+                        self.start_flash()
+                        continue
+                    idle_ports = ports
                     seen, gone_since = set(), None
                     continue
-                ports = set(self.state.ports)
+                idle_ports = None
+                if not self.context.done:
+                    seen, gone_since = set(), None
+                    continue
                 if seen - ports:
                     if gone_since is None:
                         gone_since = time.monotonic()
@@ -255,6 +278,9 @@ def create(manifest=None):
                 else:
                     gone_since = None
                 seen |= ports
+
+        def toggle_auto(self):
+            self.state.auto = not self.state.auto
 
         def report(self):
             while not self.context.done:
@@ -268,6 +294,8 @@ def create(manifest=None):
                 self.select(1)
             elif pin == KEY_PRESS:
                 self.start_flash()
+            elif pin == KEY1:
+                self.toggle_auto()
 
     ui = OLED()
     if manifest:
@@ -293,7 +321,7 @@ def main(args):
 
     ui = create(manifest)
     try:
-        SysfsKeys([KEY_UP, KEY_DOWN, KEY_PRESS], ui.on_key).start()
+        SysfsKeys([KEY_UP, KEY_DOWN, KEY_PRESS, KEY1], ui.on_key).start()
     except OSError as e:
         print(f"Joystick GPIO unavailable: {e}", file=sys.stderr)
 

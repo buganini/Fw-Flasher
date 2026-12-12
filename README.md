@@ -56,6 +56,9 @@ selected manifest item's name and description, then the progress and Done or Err
 
 * Joystick up/down: select the manifest item
 * Joystick press: flash it
+* KEY1: AUTO on or off. With AUTO, a newly connected device is flashed as soon as its
+  port shows up; after Done or Error, unplugging it (port gone for 10 s) gets ready for
+  the next one. Devices already connected when AUTO is turned on are not flashed.
 
 It uses PUI's LVGL backend; the OLED UI is `python -m FwFlasher --oled [manifest.json]`.
 
