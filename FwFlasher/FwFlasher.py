@@ -14,6 +14,28 @@ class UI(FlasherCore, Application):
         self.init_core()
         self.state.monitor_input = ""
 
+    def update(self, prev=None):
+        if not self.ui and sys.platform.startswith("linux"):
+            # Before any window exists: the identity a desktop matches the
+            # window to its launcher (and so to its icon) by.
+            from PySide6.QtGui import QGuiApplication, QIcon
+            from PySide6.QtWidgets import QApplication
+            from .linux_desktop import DESKTOP_ID, register_linux_desktop
+            QGuiApplication.setApplicationName(DESKTOP_ID)
+            QGuiApplication.setDesktopFileName(DESKTOP_ID)
+            icon = resource_path("icon.png")
+            if os.path.exists(icon):
+                try:
+                    register_linux_desktop(icon)
+                except OSError as error:
+                    print(f"Could not register the desktop launcher: {error}", file=sys.stderr)
+            # PUI would create QApplication([]), which PySide fills with a script
+            # path; X11 takes the WM_CLASS instance from argv[0].
+            self.ui = QApplication([DESKTOP_ID])
+            if os.path.exists(icon):
+                self.ui.setWindowIcon(QIcon(icon))
+        return super().update(prev)
+
     def content(self):
         title = f"Firmware Flasher v{VERSION} (esptool {esptool.__version__}, PyOCD {pyocd.__version__}, PUI {PUI.__version__} {PUI_BACKEND})"
         with Window(title=title, size=(800, 600), icon=resource_path("icon.ico")).keypress(self.keypress):

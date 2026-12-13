@@ -82,6 +82,7 @@ pyinstaller_main_args = [
     "--noconfirm",
     "--windowed" if platform.system() == "Darwin" else "--console",
     "--add-data=resources/icon.ico:.",
+    "--add-data=resources/icon.png:.",
     f"--add-data={pyocd_path}:pyocd",
     f"--add-data={pylink_path}:pylink",
     f"--add-data={cmsis_pack_manager_path}:cmsis_pack_manager",

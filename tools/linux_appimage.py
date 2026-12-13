@@ -123,8 +123,11 @@ def external_dependencies(files, internal, appdir, environment):
         for line in result.stdout.splitlines():
             match = re.match(r"\s*(?:\S+\s+=>\s+)?(/.*?)\s+\(0x[0-9a-f]+\)", line)
             if match:
-                path = Path(match.group(1)).resolve()
-                if not path.is_relative_to(internal.resolve()) and path.name not in collected_names:
+                # Keep the name the library is looked up by (libGL.so.1, not
+                # libGL.so.1.7.0): lib4bin stores the file and links that name to it.
+                path = Path(match.group(1))
+                if (not path.resolve().is_relative_to(internal.resolve())
+                        and path.name not in collected_names):
                     dependencies.add(path)
     return sorted(dependencies)
 
@@ -143,6 +146,14 @@ def link_bootloader_libraries(appdir):
     (FwFlasher.common.child_env).
     """
     internal = appdir / "shared/bin/_internal"
+    # lib4bin may turn shared/bin/_internal into a link to shared/lib; the
+    # links below would then replace the bundled glibc with links to itself.
+    if internal.is_symlink() or not internal.is_dir():
+        raise RuntimeError("sharun did not preserve PyInstaller's _internal resources")
+    libc = appdir / "shared/lib/libc.so.6"
+    if not libc.exists() or not libc.resolve().is_file():
+        raise RuntimeError("sharun did not bundle glibc in shared/lib")
+    bundled_libc = libc.resolve()
     for name in ("libc.so.6", "libdl.so.2", "libpthread.so.0", "libm.so.6",
                  "librt.so.1", "libutil.so.1", "libresolv.so.2", "libanl.so.1"):
         source = appdir / "shared/lib" / name
@@ -150,6 +161,9 @@ def link_bootloader_libraries(appdir):
         if source.exists():
             target.unlink(missing_ok=True)
             target.symlink_to(Path("../../lib") / name)
+    linked = internal / "libc.so.6"
+    if not linked.exists() or linked.resolve() != bundled_libc or not bundled_libc.is_file():
+        raise RuntimeError("_internal/libc.so.6 does not lead to the bundled glibc")
 
 
 @contextmanager
@@ -176,7 +190,7 @@ def build_appimage(onedir, output_dir, cache):
         raise FileNotFoundError(f"Expected the PyInstaller executable {onedir / NAME}")
     tools = {name: download_tool(name, cache.resolve()) for name in TOOLS}
     output_dir.mkdir(parents=True, exist_ok=True)
-    output = output_dir.resolve() / f"{NAME}-{version()}-x86_64.AppImage"
+    output = output_dir.resolve() / f"{NAME}-v{version()}-x86_64.AppImage"
 
     # Work on a private copy; never let dependency tools modify dist/onedir.
     with build_directory() as staging:
@@ -213,8 +227,6 @@ def build_appimage(onedir, output_dir, cache):
                  "--dst-dir", appdir, *dependencies[start:start + 100]], env=environment)
 
         internal = appdir / "shared/bin/_internal"
-        if not internal.is_dir():
-            raise RuntimeError("sharun did not preserve PyInstaller's _internal resources")
         link_bootloader_libraries(appdir)
         # FwFlasher looks for its tools in _internal/bin: hand them over to
         # the sharun launchers, which use the bundled loader and libraries.
@@ -234,6 +246,9 @@ def build_appimage(onedir, output_dir, cache):
         (appdir / "AppRun").write_text(
             '#!/bin/sh\nset -eu\n'
             'root="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"\n'
+            # The host's GIO modules (gvfs, dconf) are built against the host's
+            # glib and fail to load into the bundled one: point GIO at nothing.
+            'export GIO_MODULE_DIR="$root/shared/lib/gio-modules-none"\n'
             f'exec "$root/bin/{NAME}" "$@"\n')
         (appdir / "AppRun").chmod(0o755)
         shutil.copy(ROOT / "resources/icon.png", appdir / f"{NAME}.png")

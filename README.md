@@ -113,7 +113,7 @@ up again (and run Imager's `user-data`, which regenerates the SSH host keys).
     * **macOS:** Install with Homebrew: `brew install dfu-util`.
     * **Windows / Linux:** Download [dfu-util](https://dfu-util.sourceforge.net/releases/) and extract it to the root of the FwFlasher so that `dfu-util` is in the `dfu-util-X.Y-binaries/osname/` directory.
 
-On Linux (x86_64), `build-package.py` then makes `dist/FwFlasher-<version>-x86_64.AppImage`
+On Linux (x86_64), `build-package.py` then makes `dist/FwFlasher-v<version>-x86_64.AppImage`
 with `tools/linux_appimage.py`: [sharun](https://github.com/VHSgunzo/sharun) bundles
 glibc and every native library, also for the bundled openocd, dfu-util and
 arm-none-eabi-gdb, so it runs on older distributions too; the AppDir is packed with

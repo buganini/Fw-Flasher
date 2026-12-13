@@ -1,5 +1,6 @@
 Unreleased:
     * Linux x86_64 AppImage (sharun + DwarFS): bundles glibc and every native library, including openocd, dfu-util and arm-none-eabi-gdb
+    * Linux: register a launcher and icon in the user's data directory on start, so the dock shows the icon and the application can be pinned
     * ESP: "monitor" option shows the serial output next to the log once flashing is done (DTR/RTS deasserted, so the chip is not reset); a line typed below it is sent with Enter, ending in the profile's "eol" (default CR LF). Not in batch flashing
     * Show the number of detected ports next to "Auto" in the port list
     * Linux: list only USB serial ports (ttyACM*, ttyUSB*) for ESP, so Auto no longer picks or opens a board UART such as ttyAMA0
