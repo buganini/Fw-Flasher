@@ -15,6 +15,7 @@ Unreleased:
     * ESP: apply "after" at the end of the whole procedure: with efuse burning the device was left in download mode; hard_reset is accepted as hard-reset
     * Upgrade esptool to 5.7.0; progress is reported by a logger in the esptool process, and a non-zero exit code counts as a failure
     * Upgrade PUI to 1.12: Enter in a focused text field no longer starts flashing
+    * Fix Load Manifest with PUI 1.12, which takes file types as an extension mapping
     * DFU: prefer a native Homebrew dfu-util when packaging for macOS
     * BMP: load multiple files; less verbose GDB/MI output; fix error detection
     * OpenOCD: program multiple files; check that files exist before flashing

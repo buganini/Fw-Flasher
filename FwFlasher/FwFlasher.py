@@ -140,7 +140,7 @@ class UI(FlasherCore, Application):
 
 
     def load_manifest(self):
-        file = OpenFile("Open Manifest", types="Manifest JSON (*.json)|.*json", dir=self.manifest_dir)
+        file = OpenFile("Open Manifest", types={"Manifest JSON": ["json"]}, dir=self.manifest_dir)
         if file:
             self.loadFile(file)
 
